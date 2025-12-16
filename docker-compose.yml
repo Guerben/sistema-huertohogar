@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./huerto-hogar-react
+      args:
+        REACT_APP_API_BASE_URL: http://backend:8080
+    ports:
+      - "4000:80"
+    depends_on:
+      - backend
+    environment:
+      - REACT_APP_API_BASE_URL=http://backend:8080
+    restart: always
+
+  backend:
+    build: ./huertohogar
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy  # <--- NUEVO: Esperar a que la DB esté sana
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/tienda_huerto_hogar?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    restart: on-failure
+
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_DATABASE: tienda_huerto_hogar
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"  # Usamos el 3307 para evitar conflictos con tu PC
+    volumes:
+      - mysql_data_local:/var/lib/mysql
+    # --- NUEVA SECCIÓN: HEALTHCHECK ---
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  mysql_data_local:
